@@ -1,23 +1,29 @@
 #include <mod/amlmod.h>
 #include <mod/logger.h>
-#include <mod/flogger.h>
 #include <thread>
 #include <string>
+#include <stdio.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <unistd.h>
 
-MYMOD(net.juan.iacompanion, Juan IA, 0.2, Juan)
+MYMOD(net.juan.iacompanion, Juan IA, 0.3, Juan)
 NEEDGAME(com.rockstargames.gtasa)
 
-FLogger ordenes("ordenes.txt");
+static const char* LOGFILE = "/sdcard/Android/data/com.rockstargames.gtasa/files/juan_ordenes.txt";
+
+static void Log(const std::string& s)
+{
+    FILE* f = fopen(LOGFILE, "a");
+    if(f) { fprintf(f, "%s\n", s.c_str()); fclose(f); }
+}
 
 static void ServerThread()
 {
     int srv = socket(AF_INET, SOCK_STREAM, 0);
-    if(srv < 0) { ordenes.Write("ERROR: no se pudo crear el socket"); return; }
+    if(srv < 0) { Log("ERROR: no se pudo crear el socket"); return; }
     int yes = 1;
     setsockopt(srv, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
     sockaddr_in addr;
@@ -25,9 +31,9 @@ static void ServerThread()
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     addr.sin_port = htons(47800);
-    if(bind(srv, (sockaddr*)&addr, sizeof(addr)) < 0) { ordenes.Write("ERROR: bind fallo"); close(srv); return; }
-    if(listen(srv, 4) < 0) { ordenes.Write("ERROR: listen fallo"); close(srv); return; }
-    ordenes.Write("Servidor listo en 127.0.0.1:47800");
+    if(bind(srv, (sockaddr*)&addr, sizeof(addr)) < 0) { Log("ERROR: bind fallo"); close(srv); return; }
+    if(listen(srv, 4) < 0) { Log("ERROR: listen fallo"); close(srv); return; }
+    Log("Servidor listo en 127.0.0.1:47800");
     while(true)
     {
         int cli = accept(srv, nullptr, nullptr);
@@ -39,8 +45,7 @@ static void ServerThread()
             buf[n] = 0;
             std::string cmd(buf);
             while(!cmd.empty() && (cmd.back() == '\n' || cmd.back() == '\r')) cmd.pop_back();
-            std::string msg = "ORDEN: " + cmd;
-            ordenes.Write(msg.c_str());
+            Log("ORDEN: " + cmd);
         }
         close(cli);
     }
@@ -49,6 +54,6 @@ static void ServerThread()
 ON_MOD_LOAD()
 {
     logger->SetTag("JuanIA");
-    ordenes.Write("Mod cargado");
+    logger->Info("Mod cargado");
     std::thread(ServerThread).detach();
 }
