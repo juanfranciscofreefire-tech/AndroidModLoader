@@ -1,5 +1,8 @@
 #include <mod/amlmod.h>
 #include <mod/logger.h>
+#include <aml-psdk/game_sa/plugin.h>
+#include <aml-psdk/game_sa/entity/PlayerPed.h>
+#include <aml-psdk/game_sa/utils/ThreadSyncer.h>
 #include <thread>
 #include <string>
 #include <stdio.h>
@@ -9,7 +12,7 @@
 #include <arpa/inet.h>
 #include <unistd.h>
 
-MYMOD(net.juan.iacompanion, Juan IA, 0.3, Juan)
+MYMOD(net.juan.iacompanion, Juan IA, 0.4, Juan)
 NEEDGAME(com.rockstargames.gtasa)
 
 static const char* LOGFILE = "/sdcard/Android/data/com.rockstargames.gtasa/files/juan_ordenes.txt";
@@ -18,6 +21,29 @@ static void Log(const std::string& s)
 {
     FILE* f = fopen(LOGFILE, "a");
     if(f) { fprintf(f, "%s\n", s.c_str()); fclose(f); }
+}
+
+static void DoCommand(std::string cmd)
+{
+    CPlayerPed* player = FindPlayerPed(0);
+    if(!player) { Log("sin jugador"); return; }
+
+    if(cmd == "RECLUTAR")
+    {
+        CPed* target = player->m_pPlayerTargettedPed;
+        if(target) { player->MakeThisPedJoinOurGroup(target); Log("reclutado"); }
+        else Log("RECLUTAR: no hay nadie apuntado");
+    }
+    else if(cmd == "SEGUIR")
+    {
+        player->TellGroupToStartFollowingPlayer(true, false, true);
+        Log("grupo: seguir");
+    }
+    else if(cmd == "QUEDARSE")
+    {
+        player->TellGroupToStartFollowingPlayer(false, false, true);
+        Log("grupo: quedarse");
+    }
 }
 
 static void ServerThread()
@@ -46,6 +72,7 @@ static void ServerThread()
             std::string cmd(buf);
             while(!cmd.empty() && (cmd.back() == '\n' || cmd.back() == '\r')) cmd.pop_back();
             Log("ORDEN: " + cmd);
+            ThreadSyncer::PushToMain([cmd]() { DoCommand(cmd); });
         }
         close(cli);
     }
