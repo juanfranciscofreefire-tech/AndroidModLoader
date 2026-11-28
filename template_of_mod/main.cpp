@@ -1,11 +1,54 @@
 #include <mod/amlmod.h>
 #include <mod/logger.h>
+#include <mod/flogger.h>
+#include <thread>
+#include <string>
+#include <string.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <unistd.h>
 
-MYMOD(net.juan.iacompanion, Juan IA, 0.1, Juan)
+MYMOD(net.juan.iacompanion, Juan IA, 0.2, Juan)
 NEEDGAME(com.rockstargames.gtasa)
+
+FLogger ordenes("ordenes.txt");
+
+static void ServerThread()
+{
+    int srv = socket(AF_INET, SOCK_STREAM, 0);
+    if(srv < 0) { ordenes.Write("ERROR: no se pudo crear el socket"); return; }
+    int yes = 1;
+    setsockopt(srv, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
+    sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_port = htons(47800);
+    if(bind(srv, (sockaddr*)&addr, sizeof(addr)) < 0) { ordenes.Write("ERROR: bind fallo"); close(srv); return; }
+    if(listen(srv, 4) < 0) { ordenes.Write("ERROR: listen fallo"); close(srv); return; }
+    ordenes.Write("Servidor listo en 127.0.0.1:47800");
+    while(true)
+    {
+        int cli = accept(srv, nullptr, nullptr);
+        if(cli < 0) continue;
+        char buf[128];
+        ssize_t n = recv(cli, buf, sizeof(buf) - 1, 0);
+        if(n > 0)
+        {
+            buf[n] = 0;
+            std::string cmd(buf);
+            while(!cmd.empty() && (cmd.back() == '\n' || cmd.back() == '\r')) cmd.pop_back();
+            std::string msg = "ORDEN: " + cmd;
+            ordenes.Write(msg.c_str());
+        }
+        close(cli);
+    }
+}
 
 ON_MOD_LOAD()
 {
     logger->SetTag("JuanIA");
-    logger->Info("Mod cargado");
+    ordenes.Write("Mod cargado");
+    std::thread(ServerThread).detach();
 }
