@@ -2,6 +2,7 @@
 #include <mod/logger.h>
 #include <aml-psdk/game_sa/plugin.h>
 #include <aml-psdk/game_sa/entity/PlayerPed.h>
+#include <aml-psdk/game_sa/ai/PedGroups.h>
 #include <aml-psdk/game_sa/utils/ThreadSyncer.h>
 #include <thread>
 #include <string>
@@ -12,7 +13,7 @@
 #include <arpa/inet.h>
 #include <unistd.h>
 
-MYMOD(net.juan.iacompanion, Juan IA, 0.4, Juan)
+MYMOD(net.juan.iacompanion, Juan IA, 0.5, Juan)
 NEEDGAME(com.rockstargames.gtasa)
 
 static const char* LOGFILE = "/sdcard/Android/data/com.rockstargames.gtasa/files/juan_ordenes.txt";
@@ -28,13 +29,7 @@ static void DoCommand(std::string cmd)
     CPlayerPed* player = FindPlayerPed(0);
     if(!player) { Log("sin jugador"); return; }
 
-    if(cmd == "RECLUTAR")
-    {
-        CPed* target = player->m_pPlayerTargettedPed;
-        if(target) { player->MakeThisPedJoinOurGroup(target); Log("reclutado"); }
-        else Log("RECLUTAR: no hay nadie apuntado");
-    }
-    else if(cmd == "SEGUIR")
+    if(cmd == "SEGUIR")
     {
         player->TellGroupToStartFollowingPlayer(true, false, true);
         Log("grupo: seguir");
@@ -43,6 +38,36 @@ static void DoCommand(std::string cmd)
     {
         player->TellGroupToStartFollowingPlayer(false, false, true);
         Log("grupo: quedarse");
+    }
+    else if(cmd == "PROTEGER")
+    {
+        CPedGroup* group = CPedGroups::GetPedsGroup(player);
+        if(!group) { Log("PROTEGER: no hay grupo"); return; }
+
+        int armados = 0;
+        for(int i = 0; i < 8; ++i)
+        {
+            CPed* m = group->m_membership.GetMember(i);
+            if(m && m != player && m->IsAlive())
+            {
+                m->GiveWeapon((eWeaponType)28, 300, true);
+                ++armados;
+            }
+        }
+        player->TellGroupToStartFollowingPlayer(true, false, true);
+
+        CPed* enemigo = player->m_pPlayerTargettedPed;
+        if(!enemigo) enemigo = player->FindPedToAttack();
+        if(enemigo && enemigo != player)
+        {
+            group->PlayerGaveCommand_Attack(player, enemigo);
+            Log("PROTEGER: atacar");
+        }
+        Log("PROTEGER: armados " + std::to_string(armados));
+    }
+    else
+    {
+        Log("orden sin programar: " + cmd);
     }
 }
 
