@@ -30,7 +30,7 @@ static void DoCommand(std::string cmd)
     CPlayerPed* player = FindPlayerPed(0);
     if(!player) { Log("sin jugador"); return; }
 
-    if(cmd == "SEGUIR")
+    if(cmd == "SEGUIR" || cmd == "SUBIR")
     {
         player->TellGroupToStartFollowingPlayer(true, false, true);
         Log("grupo: seguir");
@@ -84,27 +84,6 @@ static void DoCommand(std::string cmd)
             }
         }
         Log("BAJAR: " + std::to_string(n));
-    }
-    else if(cmd == "SUBIR")
-    {
-        CVehicle* veh = FindPlayerVehicle(0, false);
-        if(!veh) { Log("SUBIR: no estas en un auto"); return; }
-        CPedGroup* group = CPedGroups::GetPedsGroup(player);
-        if(!group) { Log("SUBIR: no hay grupo"); return; }
-
-        player->TellGroupToStartFollowingPlayer(true, false, true);
-        int n = 0;
-        for(int i = 0; i < 8; ++i)
-        {
-            CPed* m = group->m_membership.GetMember(i);
-            if(m && m != player && m->IsAlive() && !m->bInVehicle)
-            {
-                CTaskComplexEnterCar* t = new CTaskComplexEnterCar(veh, false, false, false, false);
-                group->m_intelligence.SetScriptCommandTask(m, *t);
-                ++n;
-            }
-        }
-        Log("SUBIR: " + std::to_string(n));
     }
     else
     {
