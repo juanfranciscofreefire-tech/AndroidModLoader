@@ -3,6 +3,7 @@
 #include <aml-psdk/game_sa/plugin.h>
 #include <aml-psdk/game_sa/entity/PlayerPed.h>
 #include <aml-psdk/game_sa/ai/PedGroups.h>
+#include <aml-psdk/game_sa/ai/tasks/TaskTypes.h>
 #include <aml-psdk/game_sa/utils/ThreadSyncer.h>
 #include <thread>
 #include <string>
@@ -13,7 +14,7 @@
 #include <arpa/inet.h>
 #include <unistd.h>
 
-MYMOD(net.juan.iacompanion, Juan IA, 0.5, Juan)
+MYMOD(net.juan.iacompanion, Juan IA, 0.6, Juan)
 NEEDGAME(com.rockstargames.gtasa)
 
 static const char* LOGFILE = "/sdcard/Android/data/com.rockstargames.gtasa/files/juan_ordenes.txt";
@@ -64,6 +65,46 @@ static void DoCommand(std::string cmd)
             Log("PROTEGER: atacar");
         }
         Log("PROTEGER: armados " + std::to_string(armados));
+    }
+    else if(cmd == "BAJAR")
+    {
+        CPedGroup* group = CPedGroups::GetPedsGroup(player);
+        if(!group) { Log("BAJAR: no hay grupo"); return; }
+
+        player->TellGroupToStartFollowingPlayer(false, false, true);
+        int n = 0;
+        for(int i = 0; i < 8; ++i)
+        {
+            CPed* m = group->m_membership.GetMember(i);
+            if(m && m != player && m->IsAlive() && m->bInVehicle && m->m_pVehicle)
+            {
+                CTaskComplexLeaveCar* t = new CTaskComplexLeaveCar(m->m_pVehicle, 0, 0, true, false);
+                group->m_intelligence.SetScriptCommandTask(m, *t);
+                ++n;
+            }
+        }
+        Log("BAJAR: " + std::to_string(n));
+    }
+    else if(cmd == "SUBIR")
+    {
+        CVehicle* veh = FindPlayerVehicle(0, false);
+        if(!veh) { Log("SUBIR: no estas en un auto"); return; }
+        CPedGroup* group = CPedGroups::GetPedsGroup(player);
+        if(!group) { Log("SUBIR: no hay grupo"); return; }
+
+        player->TellGroupToStartFollowingPlayer(true, false, true);
+        int n = 0;
+        for(int i = 0; i < 8; ++i)
+        {
+            CPed* m = group->m_membership.GetMember(i);
+            if(m && m != player && m->IsAlive() && !m->bInVehicle)
+            {
+                CTaskComplexEnterCar* t = new CTaskComplexEnterCar(veh, false, false, false, false);
+                group->m_intelligence.SetScriptCommandTask(m, *t);
+                ++n;
+            }
+        }
+        Log("SUBIR: " + std::to_string(n));
     }
     else
     {
